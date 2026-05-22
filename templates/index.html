@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoRA Dataset Manager</title>
+    <meta name="description" content="Interactive image selection tool for LoRA training dataset preparation">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/index.css">
+</head>
+<body>
+    <!-- ========== HEADER ========== -->
+    <header id="app-header">
+        <div class="header-left">
+            <div class="logo">
+                <span class="logo-icon">◆</span>
+                <h1>LoRA Dataset Manager</h1>
+            </div>
+            <span class="version-badge">v2.0</span>
+        </div>
+        <div class="header-right">
+            <div class="stats-bar" id="stats-bar">
+                <div class="stat-item">
+                    <span class="stat-value" id="stat-total">0</span>
+                    <span class="stat-label">Tổng ảnh</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="stat-selected">0</span>
+                    <span class="stat-label">Đã chọn</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="stat-captioned">0</span>
+                    <span class="stat-label">Có caption</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="stat-size">0 MB</span>
+                    <span class="stat-label">Dung lượng</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========== MAIN LAYOUT ========== -->
+    <div id="app-container">
+        <!-- SIDEBAR -->
+        <aside id="sidebar">
+            <!-- Folder Scanner -->
+            <section class="sidebar-section">
+                <h2 class="section-title">
+                    <span class="section-icon">📁</span> Thư mục nguồn
+                </h2>
+                <div class="input-group">
+                    <input type="text" id="input-data-dir" 
+                           value="{{ default_data_dir }}" 
+                           placeholder="Đường dẫn thư mục ảnh...">
+                    <button id="btn-scan" class="btn btn-primary">
+                        <span class="btn-icon">🔍</span> Quét
+                    </button>
+                </div>
+            </section>
+
+            <!-- Selection Controls -->
+            <section class="sidebar-section">
+                <h2 class="section-title">
+                    <span class="section-icon">✅</span> Chọn ảnh
+                </h2>
+                <div class="btn-row">
+                    <button id="btn-select-all" class="btn btn-outline btn-sm">Chọn tất cả</button>
+                    <button id="btn-deselect-all" class="btn btn-outline btn-sm">Bỏ chọn</button>
+                </div>
+                <div class="btn-row" style="margin-top:8px">
+                    <button id="btn-select-captioned" class="btn btn-outline btn-sm">Chọn có caption</button>
+                    <button id="btn-select-uncaptioned" class="btn btn-outline btn-sm">Chọn chưa caption</button>
+                </div>
+            </section>
+
+            <!-- Batch Caption -->
+            <section class="sidebar-section">
+                <h2 class="section-title">
+                    <span class="section-icon">🏷️</span> Caption hàng loạt
+                </h2>
+                <textarea id="input-batch-caption" 
+                          placeholder="Nhập caption áp dụng cho các ảnh đã chọn..."
+                          rows="3"></textarea>
+                <button id="btn-batch-caption" class="btn btn-secondary btn-block">
+                    Áp dụng caption cho ảnh đã chọn
+                </button>
+            </section>
+
+            <!-- Export -->
+            <section class="sidebar-section">
+                <h2 class="section-title">
+                    <span class="section-icon">📦</span> Xuất Dataset
+                </h2>
+                <div class="input-group">
+                    <input type="text" id="input-export-dir" 
+                           value="" 
+                           placeholder="Thư mục xuất...">
+                </div>
+                <button id="btn-export" class="btn btn-accent btn-block">
+                    <span class="btn-icon">📤</span> Xuất ảnh đã chọn
+                </button>
+            </section>
+
+            <!-- Training Config -->
+            <section class="sidebar-section collapsible">
+                <h2 class="section-title" id="toggle-train-config">
+                    <span class="section-icon">⚙️</span> Cấu hình Training
+                    <span class="collapse-arrow">▼</span>
+                </h2>
+                <div class="collapse-content" id="train-config-content">
+                    <div class="form-grid">
+                        <label>Model gốc</label>
+                        <input type="text" id="cfg-model" value="runwayml/stable-diffusion-v1-5">
+
+                        <label>Resolution</label>
+                        <select id="cfg-resolution">
+                            <option value="256" selected>256</option>
+                            <option value="384">384</option>
+                            <option value="512">512</option>
+                        </select>
+
+                        <label>Batch size</label>
+                        <input type="number" id="cfg-batch-size" value="1" min="1" max="8">
+
+                        <label>Grad. Accumulation</label>
+                        <input type="number" id="cfg-grad-accum" value="4" min="1" max="32">
+
+                        <label>Epochs</label>
+                        <input type="number" id="cfg-epochs" value="2" min="1" max="50">
+
+                        <label>Learning rate</label>
+                        <input type="number" id="cfg-lr" value="0.0001" step="0.00001" min="0.000001" max="0.01">
+
+                        <label>LoRA Rank</label>
+                        <select id="cfg-rank">
+                            <option value="2">2</option>
+                            <option value="4" selected>4</option>
+                            <option value="8">8</option>
+                            <option value="16">16</option>
+                            <option value="32">32</option>
+                        </select>
+
+                        <label>Scheduler</label>
+                        <select id="cfg-scheduler">
+                            <option value="cosine" selected>Cosine</option>
+                            <option value="constant">Constant</option>
+                            <option value="constant_with_warmup">Constant + Warmup</option>
+                            <option value="linear">Linear</option>
+                        </select>
+
+                        <label>Warmup steps</label>
+                        <input type="number" id="cfg-warmup" value="100" min="0" max="5000">
+
+                        <label>Mixed precision</label>
+                        <select id="cfg-mixed">
+                            <option value="fp16" selected>FP16</option>
+                            <option value="bf16">BF16</option>
+                            <option value="no">None</option>
+                        </select>
+
+                        <label>Seed</label>
+                        <input type="number" id="cfg-seed" value="42" min="0">
+
+                        <label>Fallback prompt</label>
+                        <input type="text" id="cfg-fallback-prompt" value="" placeholder="(trống = dùng tên folder)">
+                    </div>
+
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" id="cfg-random-flip" checked> Random flip</label>
+                        <label><input type="checkbox" id="cfg-grad-checkpoint" checked> Gradient checkpointing</label>
+                        <label><input type="checkbox" id="cfg-cache-latents" checked> Cache latents</label>
+                        <label><input type="checkbox" id="cfg-xformers"> Enable xFormers</label>
+                    </div>
+
+                    <div class="train-actions">
+                        <button id="btn-train-start" class="btn btn-success btn-block">
+                            ▶ Bắt đầu Training
+                        </button>
+                        <button id="btn-train-stop" class="btn btn-danger btn-block" disabled>
+                            ⬛ Dừng Training
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Training Logs -->
+            <section class="sidebar-section" id="train-logs-section" style="display:none">
+                <h2 class="section-title">
+                    <span class="section-icon">📋</span> Training Logs
+                    <span class="train-status-badge" id="train-status-badge">idle</span>
+                </h2>
+                <pre id="train-logs" class="log-viewer"></pre>
+            </section>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main id="main-content">
+            <!-- Toolbar -->
+            <div id="gallery-toolbar">
+                <div class="toolbar-left">
+                    <div class="view-toggle">
+                        <button id="btn-view-grid" class="btn-view active" title="Grid view">▦</button>
+                        <button id="btn-view-list" class="btn-view" title="List view">☰</button>
+                    </div>
+                    <div class="size-slider">
+                        <span class="slider-label">Kích thước:</span>
+                        <input type="range" id="slider-thumb-size" min="80" max="300" value="150">
+                    </div>
+                    <div class="search-box">
+                        <input type="text" id="input-search" placeholder="🔎 Tìm kiếm ảnh...">
+                    </div>
+                </div>
+                <div class="toolbar-right">
+                    <div class="pagination" id="pagination"></div>
+                </div>
+            </div>
+
+            <!-- Gallery -->
+            <div id="gallery" class="gallery-grid">
+                <div class="gallery-empty" id="gallery-empty">
+                    <div class="empty-icon">🖼️</div>
+                    <p>Nhập đường dẫn thư mục và nhấn <strong>Quét</strong> để bắt đầu</p>
+                </div>
+            </div>
+
+            <!-- Loading -->
+            <div id="loading-overlay" class="hidden">
+                <div class="spinner"></div>
+                <p>Đang quét thư mục...</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========== LIGHTBOX MODAL ========== -->
+    <div id="lightbox" class="modal hidden">
+        <div class="modal-backdrop" id="lightbox-backdrop"></div>
+        <div class="lightbox-content">
+            <button id="lightbox-close" class="lightbox-btn lightbox-close-btn">✕</button>
+            <button id="lightbox-prev" class="lightbox-btn lightbox-nav-btn lightbox-prev-btn">❮</button>
+            <button id="lightbox-next" class="lightbox-btn lightbox-nav-btn lightbox-next-btn">❯</button>
+            <div class="lightbox-image-container">
+                <img id="lightbox-img" src="" alt="Preview">
+            </div>
+            <div class="lightbox-info">
+                <h3 id="lightbox-filename"></h3>
+                <div class="lightbox-caption-area">
+                    <textarea id="lightbox-caption" placeholder="Nhập caption cho ảnh này..." rows="2"></textarea>
+                    <button id="lightbox-save-caption" class="btn btn-primary btn-sm">💾 Lưu caption</button>
+                </div>
+                <div class="lightbox-meta">
+                    <span id="lightbox-index"></span>
+                    <span id="lightbox-size"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== TOAST ========== -->
+    <div id="toast-container"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

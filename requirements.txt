@@ -1,0 +1,11 @@
+flask>=3.0.0
+Pillow>=10.0.0
+accelerate>=0.33.0
+diffusers>=0.30.0
+transformers>=4.43.0
+torch>=2.2.0
+torchvision>=0.17.0
+tqdm>=4.66.0
+numpy>=1.26.0
+safetensors>=0.4.3
+peft>=0.11.0
